@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>CURSED CASINO - HELL EDITION V2</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+    :root {
+        --neon-orange: #ffaa00;
+        --neon-red: #ff0033;
+        --blood-color: #8a0303;
+        --metal-dark: #0a0a0a;
+    }
+    body {
+        margin: 0;
+        height: 100vh;
+        background: #050505;
+        font-family: 'Press Start 2P', monospace;
+        color: var(--neon-orange);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        cursor: crosshair;
+        user-select: none;
+        perspective: 1000px;
+    }
+
+    /* === TŁO I OCZY === */
+    #eyes-container {
+        position: fixed; inset: 0; z-index: 1; pointer-events: none;
+        overflow: hidden;
+    }
+    .demon-eye {
+        position: absolute; width: 40px; height: 40px;
+        background: radial-gradient(circle, #fff 30%, #f00 70%, #000 90%);
+        border-radius: 50%;
+        box-shadow: 0 0 10px #f00;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .pupil {
+        width: 10px; height: 25px; background: #000; border-radius: 50%;
+    }
+
+    /* === EFEKTY VHS I KRWI === */
+    .vhs-filter {
+        position: fixed; inset: 0; z-index: 9000;
+        background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+        background-size: 100% 2px, 3px 100%;
+        pointer-events: none;
+        mix-blend-mode: overlay;
+    }
+    #blood-overlay {
+        position: fixed; bottom: 0; left: 0; width: 100%; height: 0%;
+        background: linear-gradient(to top, var(--blood-color), rgba(138, 3, 3, 0.8));
+        z-index: 8000; pointer-events: none;
+        transition: height 5s ease-in;
+        mix-blend-mode: multiply;
+    }
+
+    /* === EKRANY === */
+    .fullscreen-msg {
+        position: fixed; inset: 0;
+        background: #000;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        z-index: 10000;
+        display: none;
+        text-align: center;
+    }
+    #final-game-over { background: #000; color: red; z-index: 11000; display: none; }
+    
+    /* === SKLEP === */
+    .shop-toggle {
+        position: absolute; left: 20px; top: 50%; transform: translateY(-50%);
+        writing-mode: vertical-rl; text-orientation: upright;
+        background: #111; border: 2px solid #444; color: #666;
+        padding: 20px 10px; cursor: pointer; z-index: 6000;
+        letter-spacing: 5px; transition: 0.3s;
+    }
+    .shop-toggle:hover { color: var(--neon-red); border-color: var(--neon-red); }
+    
+    .shop-panel {
+        position: absolute; left: -350px; top: 0; bottom: 0; width: 320px;
+        background: rgba(0,0,0,0.98); border-right: 2px solid var(--neon-red);
+        z-index: 7000; transition: 0.3s; padding: 20px;
+        display: flex; flex-direction: column; gap: 20px;
+        box-shadow: 10px 0 50px rgba(255,0,0,0.2);
+    }
+    .shop-panel.open { left: 0; }
+    
+    .shop-close-btn {
+        position: absolute; top: 10px; right: 10px;
+        background: #300; border: 1px solid red; color: red;
+        width: 30px; height: 30px; cursor: pointer; font-family: inherit;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .shop-close-btn:hover { background: red; color: #000; }
+
+    .shop-item {
+        border: 1px solid #444; padding: 10px; background: #0a0a0a; cursor: pointer;
+        font-size: 10px; line-height: 1.5; color: #aaa; position: relative;
+    }
+    .shop-item:hover { border-color: var(--neon-orange); color: #fff; background: #111; }
+    .shop-item h3 { margin: 0 0 5px 0; color: var(--neon-red); font-size: 12px; }
+    .price { float: right; color: var(--neon-orange); }
+
+    /* === MASZYNA === */
+    .machine-wrapper {
+        position: relative; z-index: 500;
+        transition: transform 3s ease-in;
+    }
+    .machine {
+        width: 600px; background: #1a1a1a;
+        border: 15px solid #2a2a2a; border-radius: 5px;
+        padding: 20px;
+        box-shadow: 0 0 50px rgba(0,0,0,0.8);
+        position: relative;
+        transition: transform 0.1s;
+    }
+
+    /* EFEKTY USZKODZEŃ */
+    .machine.damage-1 { border-color: #3d3014; }
+    .machine.damage-2 { 
+        border-color: #520; 
+        background-image: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(0,0,0,0.2) 10px, rgba(0,0,0,0.2) 20px);
+    }
+    .machine.damage-3 .reels-window { border-color: #800; animation: border-flicker 0.2s infinite; }
+    .machine.damage-3::after {
+        content: "ERROR"; position: absolute; top: 10%; left: 40%; 
+        color: red; font-size: 10px; animation: glitch-text 0.5s infinite;
+    }
+    .machine.damage-4 { 
+        transform: rotate(1deg);
+        filter: contrast(1.2) sepia(0.3);
+    }
+    
+    /* OPĘTANIE I JACKPOT */
+    .machine.haunted {
+        animation: violent-shake 0.1s infinite !important;
+        filter: invert(1) !important;
+    }
+
+    .rainbow-mode {
+        animation: rainbow-bg 0.5s infinite;
+    }
+    .machine.jackpot-shake {
+        animation: violent-shake 0.05s infinite;
+        border-color: #fff;
+        box-shadow: 0 0 100px gold;
+    }
+
+    @keyframes violent-shake {
+        0% { transform: translate(5px, 5px) rotate(2deg); }
+        25% { transform: translate(-5px, -5px) rotate(-2deg); }
+        50% { transform: translate(5px, -5px) rotate(2deg); }
+        75% { transform: translate(-5px, 5px) rotate(-2deg); }
+        100% { transform: translate(0, 0); }
+    }
+    
+    @keyframes rainbow-bg {
+        0% { background: #ff0000; }
+        20% { background: #ffff00; }
+        40% { background: #00ff00; }
+        60% { background: #00ffff; }
+        80% { background: #0000ff; }
+        100% { background: #ff00ff; }
+    }
+
+    .reels-window {
+        display: flex; gap: 15px; justify-content: center;
+        background: #050505; padding: 15px;
+        border: 4px solid #222; 
+        position: relative; margin-bottom: 20px; overflow: hidden;
+    }
+    .reel {
+        width: 110px; height: 130px;
+        background: #111; border: 2px solid #333;
+        font-size: 55px; display: flex; align-items: center; justify-content: center;
+        color: #fff; text-shadow: 0 0 5px rgba(255,255,255,0.3);
+    }
+    .reel.spinning { filter: blur(5px) grayscale(0.8); }
+
+    /* WAJCHA */
+    .lever-assembly { 
+        position: absolute; right: -50px; top: 50px; width: 40px; height: 100px;
+        background: #222; border: 2px solid #111;
+        box-shadow: -5px 0 10px rgba(0,0,0,0.8);
+    }
+    .lever-pivot {
+        position: absolute; right: -20px; top: 40px; width: 30px; height: 30px;
+        background: #333; border-radius: 50%; border: 2px solid #000;
+    }
+    .lever-handle {
+        width: 12px; height: 180px; background: linear-gradient(to right, #444, #666);
+        position: absolute; bottom: 15px; left: 8px;
+        transform-origin: bottom center; transition: transform 0.5s;
+        border-radius: 5px; cursor: pointer; z-index: 10;
+    }
+    .lever-knob {
+        width: 45px; height: 45px; background: radial-gradient(circle at 30% 30%, #f00, #500);
+        border-radius: 50%; position: absolute; top: -25px; left: -16px;
+        box-shadow: 0 0 15px #f00;
+    }
+    .lever-handle.pulled { animation: pull-down 0.5s ease-in-out; }
+    @keyframes pull-down { 50% { transform: rotate(70deg); } }
+
+    /* UI */
+    .level-bar {
+        background: #000; color: var(--neon-orange);
+        padding: 15px; margin-bottom: 15px; border: 2px solid #555;
+        display: flex; justify-content: space-between; font-size: 12px;
+    }
+    .controls-panel {
+        border-top: 2px dashed #444; padding-top: 15px;
+        display: flex; justify-content: space-between;
+    }
+    .btn {
+        background: #111; color: #888; border: 1px solid #444;
+        padding: 10px; font-family: inherit; cursor: pointer;
+        text-transform: uppercase; font-size: 10px; margin-top: 5px;
+    }
+    .btn:hover { background: #222; color: #fff; border-color: #fff; }
+    .bet-val { font-size: 18px; color: var(--neon-red); min-width: 60px; text-align: center; }
+
+    /* POPUP */
+    .error-popup {
+        position: fixed; background: #fff; color: #000; padding: 5px;
+        font-size: 10px; border: 1px solid red; font-family: monospace;
+        z-index: 8500; pointer-events: none;
+    }
+
+</style>
+</head>
+<body>
+
+<div class="vhs-filter"></div>
+<div id="eyes-container"></div>
+<div id="blood-overlay"></div>
+
+<div class="shop-toggle" onclick="toggleShop()">DARK MARKET</div>
+
+<div class="shop-panel" id="shop">
+    <button class="shop-close-btn" onclick="toggleShop()">X</button>
+    <h2 style="color:red; text-align:center; border-bottom:1px solid red; padding-bottom:10px;">OFERTA</h2>
+    <div id="shop-items-container"></div>
+    <div style="margin-top:auto; font-size:9px; color:#555; text-align:center;">
+        NIE MA ZWROTÓW
+    </div>
+</div>
+
+<div id="level-screen" class="fullscreen-msg">
+    <h1 style="color:var(--neon-orange)" id="level-title">POZIOM 2</h1>
+    <div style="color:#666; margin-top:20px;">SERCE BIJE SZYBCIEJ...</div>
+</div>
+
+<div id="final-game-over" class="fullscreen-msg">
+    <h1 style="font-size:50px; color: red; text-shadow: 0 0 10px red;">GAME OVER</h1>
+    <p style="color:#666; margin-top:20px;">TWÓJ DŁUG ZOSTAŁ UMORZONY...<br>WRAZ Z ŻYCIEM.</p>
+    <button class="btn" style="margin-top:40px; font-size:20px; border: 2px solid red; color: red;" onclick="location.reload()">NOWY PAKT (RESTART)</button>
+</div>
+
+<div class="machine-wrapper" id="machine-wrapper">
+    <div class="machine" id="machine-body">
+        
+        <div class="level-bar">
+            <div>LVL: <span id="lvl-display">1</span></div>
+            <div>DŁUG: <span id="debt-display" style="color:red">1500</span>$</div>
+            <div>RUCHY: <span id="moves-display">10</span></div>
+        </div>
+
+        <div id="msg-popup" style="position: absolute; top:50%; left:50%; transform:translate(-50%,-50%); color:#fff; background:rgba(0,0,0,0.8); padding:10px; opacity:0; pointer-events:none; z-index:2000; border: 1px solid red;"></div>
+
+        <div class="reels-window">
+            <div class="reel" id="r1">🍒</div>
+            <div class="reel" id="r2">🍒</div>
+            <div class="reel" id="r3">🍒</div>
+        </div>
+
+        <div class="lever-assembly">
+            <div class="lever-pivot">
+                <div class="lever-handle" id="lever" onclick="trySpin()">
+                    <div class="lever-knob"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls-panel">
+            <div>
+                <div style="font-size:10px; margin-bottom:5px;">SALDO:</div>
+                <div id="balance" style="font-size:18px; color:var(--neon-orange); margin-bottom:10px;">500$</div>
+                <button class="btn" id="coin-btn" onclick="insertCoin()">MONETA (<span id="coins-left">3</span>)</button>
+            </div>
+
+            <div style="text-align:right">
+                <div style="font-size:9px; color:#666; margin-bottom:5px;">STAWKA (MIN 5%):</div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <button class="btn" onclick="changeBet(-50)">-</button>
+                    <div class="bet-val" id="bet-display">25</div>
+                    <button class="btn" onclick="changeBet(50)">+</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ================= SYSTEM AUDIO ================= */
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+let heartRate = 1000; 
+let heartInterval;
+
+function initAudio() {
+    if(ctx.state === 'suspended') ctx.resume();
+    startHeartbeat();
+}
+
+function playHeartbeatSound() {
+    if(ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    
+    osc.frequency.setValueAtTime(150, t);
+    osc.frequency.exponentialRampToValueAtTime(0.01, t + 0.1); 
+    
+    gain.gain.setValueAtTime(1.0, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.1);
+}
+
+function startHeartbeat() {
+    clearInterval(heartInterval);
+    heartInterval = setInterval(() => {
+        playHeartbeatSound();
+    }, heartRate);
+}
+
+function accelerateHeartbeat() {
+    heartRate = Math.max(200, heartRate - 50); 
+    startHeartbeat();
+}
+
+function playSound(type) {
+    if(ctx.state === 'suspended') ctx.resume();
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    if (type === 'coin') {
+        osc.frequency.setValueAtTime(1000, t);
+        osc.frequency.exponentialRampToValueAtTime(100, t + 0.2);
+        gain.gain.setValueAtTime(0.1, t);
+        gain.gain.linearRampToValueAtTime(0, t + 0.2);
+        osc.start(t); osc.stop(t + 0.2);
+    } else if (type === 'spin') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(100, t);
+        gain.gain.setValueAtTime(0.05, t);
+        gain.gain.linearRampToValueAtTime(0, t + 0.05);
+        osc.start(t); osc.stop(t + 0.05);
+    } else if (type === 'haunt') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(400, t);
+        osc.frequency.linearRampToValueAtTime(800, t + 0.1);
+        gain.gain.setValueAtTime(0.2, t);
+        gain.gain.linearRampToValueAtTime(0, t + 0.5);
+        osc.start(t); osc.stop(t + 0.5);
+    } else if (type === 'jackpot') {
+        // Dźwięk wygranej
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(200, t);
+        osc.frequency.linearRampToValueAtTime(800, t + 0.5);
+        gain.gain.setValueAtTime(0.5, t);
+        gain.gain.linearRampToValueAtTime(0, t + 1.0);
+        osc.start(t); osc.stop(t + 1.0);
+    }
+}
+
+document.body.addEventListener('click', initAudio, {once:true});
+
+/* ================= OCZY DEMONA ================= */
+function spawnEye() {
+    const container = document.getElementById('eyes-container');
+    const eye = document.createElement('div');
+    eye.className = 'demon-eye';
+    
+    const x = Math.random() * window.innerWidth;
+    const y = Math.random() * window.innerHeight;
+    
+    eye.style.left = x + 'px';
+    eye.style.top = y + 'px';
+    eye.style.transform = `scale(${0.5 + Math.random()})`;
+    
+    const pupil = document.createElement('div');
+    pupil.className = 'pupil';
+    eye.appendChild(pupil);
+    container.appendChild(eye);
+}
+
+document.addEventListener('mousemove', (e) => {
+    const eyes = document.querySelectorAll('.demon-eye');
+    eyes.forEach(eye => {
+        const rect = eye.getBoundingClientRect();
+        const eyeX = rect.left + rect.width / 2;
+        const eyeY = rect.top + rect.height / 2;
+        const angle = Math.atan2(e.clientY - eyeY, e.clientX - eyeX);
+        const pupil = eye.querySelector('.pupil');
+        const dist = 10;
+        pupil.style.transform = `translate(${Math.cos(angle)*dist}px, ${Math.sin(angle)*dist}px)`;
+    });
+});
+
+/* ================= LOGIKA GRY ================= */
+const LEVELS = [
+    { debt: 800, moves: 10, items: ['move', 'cheat'] },
+    { debt: 1500, moves: 12, items: ['move', 'fix', 'blood'] },
+    { debt: 3000, moves: 15, items: ['cheat', 'fix', 'amulet'] },
+    { debt: 5000, moves: 20, items: ['move', 'cheat', 'fix', 'blood', 'amulet'] }
+];
+const SYMBOLS = ["🍒", "🍋", "🔔", "⭐", "7️⃣", "💀"];
+
+let state = {
+    balance: 500,
+    level: 0,
+    moves: 10,
+    debt: 800,
+    coinsUsed: 0,
+    spinsTotal: 0,
+    bet: 25,
+    isSpinning: false,
+    cheatActive: false,
+    isHaunted: false,
+    hauntTimer: null,
+    nextSpinMultiplier: 1, // Mnożnik wygranej
+    gameOver: false
+};
+
+function init() {
+    renderShop();
+    updateUI();
+    updateDamage();
+}
+
+function renderShop() {
+    const container = document.getElementById('shop-items-container');
+    container.innerHTML = '';
+    
+    const bibleHtml = `
+    <div class="shop-item" onclick="buyItem('bible')">
+        <h3>BIBLIA</h3>
+        <span class="price">50$</span>
+        <div>Zatrzymaj opętanie.</div>
+    </div>`;
+    container.innerHTML += bibleHtml;
+
+    const available = LEVELS[state.level % LEVELS.length].items;
+    
+    if(available.includes('move')) {
+        container.innerHTML += `
+        <div class="shop-item" onclick="buyItem('move')">
+            <h3>ADRENALINA</h3><span class="price">200$</span><div>+3 Ruchy.</div>
+        </div>`;
+    }
+    if(available.includes('fix')) {
+        container.innerHTML += `
+        <div class="shop-item" onclick="buyItem('fix')">
+            <h3>TAŚMA KLEJĄCA</h3><span class="price">300$</span><div>Naprawia uszkodzenia.</div>
+        </div>`;
+    }
+    if(available.includes('cheat')) {
+        container.innerHTML += `
+        <div class="shop-item" onclick="buyItem('cheat')">
+            <h3>MAGNES</h3><span class="price">400$</span><div>Szansa na wygraną ++.</div>
+        </div>`;
+    }
+    // NOWE PRZEDMIOTY
+    if(available.includes('blood')) {
+        container.innerHTML += `
+        <div class="shop-item" onclick="buyItem('blood')">
+            <h3>KREW DEMONA</h3><span class="price">500$</span><div>Następny spin x2.</div>
+        </div>`;
+    }
+    if(available.includes('amulet')) {
+        container.innerHTML += `
+        <div class="shop-item" onclick="buyItem('amulet')">
+            <h3>AMULET CZASZKI</h3><span class="price">800$</span><div>Zmniejsz dług o 10%.</div>
+        </div>`;
+    }
+}
+
+function getMinBet() {
+    return Math.max(1, Math.ceil(state.balance * 0.05));
+}
+
+function updateUI() {
+    document.getElementById('balance').innerText = Math.floor(state.balance) + "$";
+    document.getElementById('lvl-display').innerText = state.level + 1;
+    document.getElementById('debt-display').innerText = Math.floor(state.debt);
+    document.getElementById('moves-display').innerText = state.moves;
+    document.getElementById('coins-left').innerText = 3 - state.coinsUsed;
+    
+    const min = getMinBet();
+    if (state.bet < min) state.bet = min;
+    if (state.bet > state.balance) state.bet = state.balance;
+    if (state.balance <= 0) state.bet = 0;
+    
+    document.getElementById('bet-display').innerText = Math.floor(state.bet);
+}
+
+function changeBet(val) {
+    if(state.isSpinning || state.isHaunted || state.gameOver) return;
+    const newBet = state.bet + val;
+    if(newBet >= getMinBet() && newBet <= state.balance) {
+        state.bet = newBet;
+        updateUI();
+    }
+}
+
+function insertCoin() {
+    if(state.coinsUsed >= 3 || state.isSpinning || state.isHaunted || state.gameOver) return;
+    playSound('coin');
+    state.balance += 100;
+    state.coinsUsed++;
+    showPopup("+100$");
+    updateUI();
+}
+
+function updateDamage() {
+    const machine = document.getElementById('machine-body');
+    machine.classList.remove('damage-1', 'damage-2', 'damage-3', 'damage-4');
+    
+    if(state.spinsTotal > 5) machine.classList.add('damage-1');
+    if(state.spinsTotal > 10) machine.classList.add('damage-2');
+    if(state.spinsTotal > 15) machine.classList.add('damage-3');
+    if(state.spinsTotal > 20) machine.classList.add('damage-4');
+}
+
+function trySpin() {
+    if(state.isSpinning || state.gameOver) return;
+    if(state.isHaunted) { showPopup("UZYJ BILBII!"); return; }
+    
+    updateUI();
+    if(state.balance <= 0) { triggerHorrorGameOver(); return; }
+    if(state.moves <= 0 && state.balance < state.debt) { triggerHorrorGameOver(); return; }
+
+    state.isSpinning = true;
+    state.balance -= state.bet;
+    state.moves--;
+    state.spinsTotal++;
+    
+    accelerateHeartbeat(); 
+    spawnEye(); 
+    
+    if(Math.random() < 0.1 && state.spinsTotal > 3) {
+        startHaunt();
+        return;
+    }
+
+    updateDamage();
+    updateUI();
+
+    const lever = document.getElementById('lever');
+    lever.classList.add('pulled');
+    setTimeout(() => lever.classList.remove('pulled'), 500);
+
+    const reels = [document.getElementById('r1'), document.getElementById('r2'), document.getElementById('r3')];
+    let spins = 0;
+    const interval = setInterval(() => {
+        reels.forEach(r => {
+            r.innerText = SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+            r.classList.add('spinning');
+        });
+        playSound('spin');
+        spins++;
+        if(spins > 15) {
+            clearInterval(interval);
+            finalizeSpin(reels);
+        }
+    }, 100);
+}
+
+function startHaunt() {
+    state.isHaunted = true;
+    const machine = document.getElementById('machine-body');
+    machine.classList.add('haunted');
+    showPopup("OPĘTANIE! UZYJ BIBLII! (30s)");
+    
+    const chaosInterval = setInterval(() => {
+        if(!state.isHaunted) { clearInterval(chaosInterval); return; }
+        playSound('haunt');
+        createErrorPopup();
+        document.getElementById('r1').innerText = SYMBOLS[Math.floor(Math.random()*SYMBOLS.length)];
+        document.getElementById('r2').innerText = SYMBOLS[Math.floor(Math.random()*SYMBOLS.length)];
+        document.getElementById('r3').innerText = SYMBOLS[Math.floor(Math.random()*SYMBOLS.length)];
+    }, 200);
+
+    state.hauntTimer = setTimeout(() => {
+        if(state.isHaunted) {
+            clearInterval(chaosInterval);
+            triggerHorrorGameOver();
+        }
+    }, 30000);
+}
+
+function createErrorPopup() {
+    const el = document.createElement('div');
+    el.className = 'error-popup';
+    el.innerText = "FATAL ERROR 0x666";
+    el.style.left = Math.random() * 90 + '%';
+    el.style.top = Math.random() * 90 + '%';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1000);
+}
+
+function stopHaunt() {
+    state.isHaunted = false;
+    clearTimeout(state.hauntTimer);
+    document.getElementById('machine-body').classList.remove('haunted');
+    document.querySelectorAll('.error-popup').forEach(e => e.remove());
+    state.isSpinning = false; 
+    showPopup("EGZORCYZM UDANY");
+}
+
+/* ================= WYNIKI I JACKPOT ================= */
+function finalizeSpin(reels) {
+    let res = [];
+    for(let i=0; i<3; i++) {
+        if(state.cheatActive && Math.random() > 1) res.push("7️⃣");
+        else res.push(SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)]);
+    }
+    state.cheatActive = false;
+
+    reels.forEach((r, i) => {
+        r.classList.remove('spinning');
+        r.innerText = res[i];
+    });
+
+    let mult = 0;
+    // Sprawdzenie wygranej
+    if(res[0] === res[1] && res[1] === res[2]) {
+        if(res[0] === "💀") mult = 0;
+        else if(res[0] === "7️⃣") mult = 20;
+        else mult = 8;
+    } else if (res[0] === res[1] || res[1] === res[2] || res[0] === res[2]) {
+        mult = 2;
+    }
+
+    let win = Math.floor(state.bet * mult * state.nextSpinMultiplier);
+    state.nextSpinMultiplier = 1; // Reset mnożnika
+
+    if(win > 0) {
+        state.balance += win;
+        showPopup(`WYGRANA: ${win}$`);
+        if(win >= 200) triggerJackpot(); // Efekt Jackpota dla dużych wygranych
+    }
+
+    state.isSpinning = false;
+    updateUI();
+    
+    if(state.balance >= state.debt) {
+        nextLevel();
+    } else if (state.moves <= 0 || state.balance <= 0) {
+        if(state.balance < state.debt) triggerHorrorGameOver();
+    }
+}
+
+function triggerJackpot() {
+    playSound('jackpot');
+    document.body.classList.add('rainbow-mode');
+    document.getElementById('machine-body').classList.add('jackpot-shake');
+    
+    setTimeout(() => {
+        document.body.classList.remove('rainbow-mode');
+        document.getElementById('machine-body').classList.remove('jackpot-shake');
+    }, 2000);
+}
+
+function nextLevel() {
+    if(state.level >= LEVELS.length - 1) {
+        alert("TWOJA DUSZA JEST WOLNA... NA RAZIE.");
+        location.reload(); return;
+    }
+    document.getElementById('level-screen').style.display = 'flex';
+    
+    heartRate = 1000;
+    
+    setTimeout(() => {
+        state.level++;
+        state.balance = 800;
+        state.debt = LEVELS[state.level].debt;
+        state.moves = LEVELS[state.level].moves;
+        state.bet = getMinBet();
+        renderShop();
+        document.getElementById('level-screen').style.display = 'none';
+        document.getElementById('level-title').innerText = "POZIOM " + (state.level + 1);
+        updateUI();
+    }, 4000);
+}
+
+/* ================= HORROR GAME OVER (NAPRAWIONE) ================= */
+function triggerHorrorGameOver() {
+    if(state.gameOver) return;
+    state.gameOver = true;
+
+    // 1. Krew
+    document.getElementById('blood-overlay').style.height = "100%";
+    
+    // 2. Serce na maxa
+    clearInterval(heartInterval);
+    heartInterval = setInterval(() => playHeartbeatSound(), 200); 
+
+    // 3. Maszyna pęka i spada
+    const wrapper = document.getElementById('machine-wrapper');
+    const machine = document.getElementById('machine-body');
+    machine.classList.add('damage-4', 'haunted');
+    
+    setTimeout(() => {
+        wrapper.style.transform = "translateY(1500px) rotate(20deg)";
+    }, 2000);
+
+    // 4. Errory wszędzie
+    let errInt = setInterval(createErrorPopup, 500);
+
+    // 5. Game Over Screen
+    setTimeout(() => {
+        clearInterval(heartInterval);
+        clearInterval(errInt);
+        // Ukryj grę zamiast czyścić body
+        document.getElementById('machine-wrapper').style.display = 'none';
+        document.querySelector('.shop-toggle').style.display = 'none';
+        // Pokaż Game Over
+        document.getElementById('final-game-over').style.display = 'flex';
+    }, 6000);
+}
+
+/* ================= SKLEP I UI ================= */
+function showPopup(txt) {
+    const el = document.getElementById('msg-popup');
+    el.innerText = txt;
+    el.style.opacity = 1;
+    setTimeout(() => el.style.opacity = 0, 2000);
+}
+
+function toggleShop() { 
+    document.getElementById('shop').classList.toggle('open'); 
+}
+
+function buyItem(item) {
+    if(state.isSpinning && item !== 'bible') return; 
+    
+    let cost = 0;
+    if(item === 'move') cost = 200;
+    if(item === 'fix') cost = 300;
+    if(item === 'cheat') cost = 400;
+    if(item === 'blood') cost = 500;
+    if(item === 'amulet') cost = 800;
+    if(item === 'bible') cost = 50;
+
+    if(state.balance >= cost) {
+        state.balance -= cost;
+        playSound('coin');
+        
+        if(item === 'move') { state.moves += 3; showPopup("+3 RUCHY"); }
+        if(item === 'fix') { state.spinsTotal = 0; updateDamage(); showPopup("NAPRAWIONO"); }
+        if(item === 'cheat') { state.cheatActive = true; showPopup("MAGNES AKTYWNY"); }
+        if(item === 'blood') { state.nextSpinMultiplier = 2; showPopup("MNOŻNIK x2"); }
+        if(item === 'amulet') { state.debt = Math.floor(state.debt * 0.9); showPopup("DŁUG -10%"); }
+        if(item === 'bible') { 
+            if(state.isHaunted) stopHaunt(); 
+            else showPopup("BRAK OPĘTANIA");
+        }
+        updateUI();
+    } else {
+        showPopup("BRAK KASY");
+    }
+}
+
+init();
+</script>
+</body>
+</html>
